@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot Guided Navigation Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Montserrat:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* (Existing CSS UNCHANGED) */
+        :root {
+            --primary-color: #337ab7; 
+            --success-color: #28a745; 
+            --warning-color: #ffc107; 
+            --danger-color: #dc3545; 
+            --neutral-color: #6c757d;
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --border-color: #e9ecef;
+        }
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            background-color: var(--bg-color);
+            color: #343a40;
+            margin: 0;
+            padding: 30px 20px;
+        }
+        h1 { 
+            font-family: 'Montserrat', sans-serif; 
+            color: var(--primary-color); 
+            margin-bottom: 25px; 
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+        .main-container { 
+            display: flex; 
+            width: 100%; 
+            max-width: 1400px; 
+            gap: 25px;
+        }
+        .left-panel { flex: 2; display: flex; flex-direction: column; gap: 25px; }
+        .right-panel { flex: 1; display: flex; flex-direction: column; gap: 25px; }
+
+        .card { 
+            background-color: var(--card-bg); 
+            border-radius: 12px; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+        }
+        .card h3 { 
+            font-family: 'Montserrat', sans-serif; 
+            color: var(--primary-color); 
+            border-bottom: 1px solid var(--border-color); 
+            padding-bottom: 10px; 
+            margin-top: 0; 
+            margin-bottom: 15px;
+        }
+        
+        #video_feed { width: 100%; border-radius: 8px; background-color: #000; }
+        
+        /* Main Status Display */
+        .status-grid { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 15px; 
+        }
+        .status-item { 
+            padding: 15px; 
+            border-radius: 8px; 
+            background-color: var(--border-color);
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+        }
+        .status-item strong { 
+            font-weight: 700; 
+            color: var(--neutral-color); 
+            margin-bottom: 5px;
+        }
+        .status-value { 
+            font-size: 1.3em; 
+            font-weight: 700; 
+            color: var(--primary-color);
+        }
+        
+        #main-status-box {
+            background-color: var(--warning-color);
+            color: #343a40;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 1.2em;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        /* --- NAVIGATION MAP STYLES --- */
+        .nav-flow { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            margin: 30px 0;
+        }
+        .station-box { 
+            width: 90px; height: 90px; 
+            border-radius: 50%; 
+            background-color: var(--border-color); 
+            border: 4px solid var(--neutral-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.8em;
+            transition: all 0.3s;
+            position: relative;
+            z-index: 10;
+        }
+        .station-box span { margin-top: 3px; font-weight: 400; font-size: 0.9em;}
+        .cycle-counter { 
+            position: absolute; 
+            top: -10px; 
+            right: -10px; 
+            background: var(--danger-color);
+            color: white; 
+            padding: 5px 10px; 
+            border-radius: 5px; 
+            font-size: 0.8em;
+            font-weight: 700;
+        }
+
+        .leg-container { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            margin: 0 -5px; 
+            flex-grow: 1;
+            position: relative;
+        }
+        .leg-line { 
+            width: 100%; 
+            height: 8px; 
+            background-color: var(--neutral-color);
+            position: absolute;
+            top: 48px;
+            transition: background-color 0.3s;
+        }
+        .distance-label { 
+            position: relative;
+            z-index: 10;
+            background-color: var(--card-bg);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: 700;
+            color: var(--neutral-color);
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Active State Classes */
+        .station-box.stopped { 
+            border-color: var(--danger-color); 
+            background-color: #f5c6cb; 
+            color: var(--danger-color); 
+            box-shadow: 0 0 0 6px rgba(220, 53, 69, 0.2);
+        }
+        .leg-line.active { background-color: var(--success-color); }
+        .distance-label.active { color: var(--success-color); border-color: var(--success-color); }
+
+        /* --- ARUCO DEBUGGER STYLES --- */
+        .debugger-panel {
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #343a40; 
+            color: white;
+            font-family: monospace;
+        }
+        .debug-header {
+            font-size: 1.1em;
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+        .detected-marker-item {
+            margin-bottom: 5px;
+            padding-left: 10px;
+            border-left: 3px solid #6c757d;
+        }
+        .target-id-box {
+            padding: 8px 15px;
+            margin-top: 10px;
+            border: 1px dashed white;
+            background-color: #495057;
+            border-radius: 5px;
+        }
+        .target-id-box .value {
+            color: var(--warning-color);
+        }
+        .nav-command-box {
+            padding: 10px 15px;
+            margin-top: 15px;
+            font-size: 1.5em;
+            font-weight: 700;
+            border-radius: 8px;
+            text-align: center;
+            background-color: var(--success-color);
+            color: white;
+        }
+        .nav-command-box.turn {
+            background-color: var(--warning-color);
+        }
+        .nav-command-box.stop {
+            background-color: var(--danger-color);
+        }
+
+        /* --- PERFORMANCE LOG TABLE STYLES (NEW) --- */
+        .performance-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+        .performance-table th, .performance-table td {
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            text-align: center;
+        }
+        .performance-table th {
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: 700;
+        }
+        .performance-table tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .performance-table .total-column {
+            font-weight: 700;
+            background-color: #e2f0ff; /* Light blue highlight */
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>🤖 Autonomous Navigation & Cargo Robot Control</h1>
+
+    <div class="main-container">
+        
+        <div class="left-panel">
+            
+            <div class="card">
+                <h3>Live Camera Stream</h3>
+                <img id="video_feed" src="{{ url_for('video_feed') }}" alt="Robot Webcam Stream">
+            </div>
+
+            <div class="card">
+                <h3>Navigation Map</h3>
+                <div class="nav-flow" id="nav-flow-container">
+                    </div>
+            </div>
+
+            <div class="card">
+                <h3>Performance Log (Cycle Times)</h3>
+                <table class="performance-table">
+                    <thead>
+                        <tr>
+                            <th>Cycle #</th>
+                            <th>Station 1 (s)</th>
+                            <th>Travel 1 (s)</th>
+                            <th>Station 2 (s)</th>
+                            <th>Travel 2 (s)</th>
+                            <th>Station 3 (s)</th>
+                            <th>Travel 3 (s)</th>
+                            <th class="total-column">Total Time (s)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="performance-table-body">
+                        </tbody>
+                </table>
+            </div>
+            </div>
+
+        <div class="right-panel">
+            
+            <div class="card">
+                <h3>Overall Status</h3>
+                <div id="main-status-box">Loading Status...</div>
+                
+                <div class="status-grid">
+                    <div class="status-item">
+                        <strong>Current Cycle</strong>
+                        <span class="status-value" id="current-cycle">1</span>
+                    </div>
+                    <div class="status-item">
+                        <strong>Current Elapsed Time</strong>
+                        <span class="status-value" id="current-elapsed-time">0.0 s</span>
+                    </div>
+                    <div class="status-item">
+                        <strong>Obstacle Distance (UNO)</strong>
+                        <span class="status-value" id="distance-cm-uno">0 cm</span>
+                    </div>
+                    <div class="status-item">
+                        <strong>ESP32 CPU Temp</strong>
+                        <span class="status-value" id="cpu-temp">0.0 °C</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card debugger-panel">
+                <h3 style="color:white; border-bottom-color: #6c757d;">ArUco Debugger & Control</h3>
+                
+                <div class="debug-header">Expected Target Marker:</div>
+                <div class="target-id-box">
+                    ID: <span class="value" id="target-id-display">N/A</span> 
+                    | Distance: <span class="value" id="distance-m">0.00 m</span> 
+                    | Yaw Error: <span class="value" id="yaw-error-display">0.00°</span>
+                </div>
+                
+                <div id="detected-markers-list-container" style="margin-top: 20px;">
+                    <div class="debug-header">Markers In View:</div>
+                    <div style="color: var(--neutral-color);" id="no-markers-message">No markers detected.</div>
+                </div>
+
+                <div class="nav-command-box" id="nav-command-display">STOP</div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        const STATION_NAMES = {{ stations | tojson }};
+        const STATIONS = {{ station_order | tojson }}; // [1, 2, 3, 1]
+
+        function getNextStationID(currentId) {
+            const flow = STATIONS;
+            const index = flow.indexOf(currentId);
+            const nextIndex = (index + 1) % flow.length;
+            return flow[nextIndex];
+        }
+
+
+        function updateNavigationFlow(data) {
+            // (Function body remains UNCHANGED from previous response)
+            const container = document.getElementById('nav-flow-container');
+            container.innerHTML = '';
+            
+            const currentStop = data.current_stop;
+            const targetStation = data.target_station;
+            
+            document.getElementById('current-cycle').textContent = data.current_cycle;
+
+            for (let i = 0; i < STATIONS.length; i++) {
+                const currentId = STATIONS[i];
+                
+                const stationDiv = document.createElement('div');
+                stationDiv.className = 'station-box';
+                stationDiv.innerHTML = `ID ${currentId}<span>${STATION_NAMES[currentId]}</span>`;
+                
+                if (i === 0) {
+                    stationDiv.innerHTML += `<div class="cycle-counter">Cycle ${data.current_cycle}</div>`;
+                }
+
+                if (currentId == currentStop) {
+                    stationDiv.classList.add('stopped');
+                }
+                container.appendChild(stationDiv);
+
+                const nextIndex = (i + 1) % STATIONS.length;
+                if (i < STATIONS.length - 1) { 
+                    
+                    const nextId = STATIONS[nextIndex];
+                    const legContainer = document.createElement('div');
+                    legContainer.className = 'leg-container';
+
+                    const legLine = document.createElement('div');
+                    legLine.className = 'leg-line';
+                    
+                    const distanceLabel = document.createElement('div');
+                    distanceLabel.className = 'distance-label';
+                    
+                    let leg_is_active = false;
+                    
+                    if (currentStop === 0 && nextId === targetStation) {
+                        leg_is_active = true;
+                        distanceLabel.textContent = `${data.distance_m} m`;
+                    } else {
+                        distanceLabel.textContent = '--- m';
+                    }
+                    
+                    if (leg_is_active) {
+                        legLine.classList.add('active');
+                        distanceLabel.classList.add('active');
+                    }
+
+                    legContainer.appendChild(distanceLabel);
+                    legContainer.appendChild(legLine);
+                    container.appendChild(legContainer);
+                }
+            }
+        }
+
+
+        function updateDebuggerPanel(data) {
+            // (Function body remains UNCHANGED from previous response)
+            document.getElementById('target-id-display').textContent = data.target_station;
+            document.getElementById('distance-m').textContent = data.distance_m + ' m';
+            document.getElementById('yaw-error-display').textContent = data.yaw_error_deg + '°';
+
+            const listContainer = document.getElementById('detected-markers-list-container');
+            let listHtml = '<div class="debug-header">Markers In View:</div>';
+            
+            if (data.detected_markers_list && data.detected_markers_list.length > 0) {
+                data.detected_markers_list.forEach(markerStr => {
+                    listHtml += `<div class="detected-marker-item">${markerStr}</div>`;
+                });
+                document.getElementById('no-markers-message').style.display = 'none';
+            } else {
+                listHtml += `<div style="color: var(--neutral-color);" id="no-markers-message">No markers detected.</div>`;
+            }
+            listContainer.innerHTML = listHtml;
+
+            const cmdBox = document.getElementById('nav-command-display');
+            cmdBox.textContent = data.nav_command;
+
+            cmdBox.classList.remove('turn', 'stop');
+            if (data.nav_command.includes('TURN')) {
+                cmdBox.classList.add('turn');
+            } else if (data.nav_command.includes('STOP')) {
+                cmdBox.classList.add('stop');
+            }
+            
+        }
+        
+        function formatTime(seconds) {
+            return seconds.toFixed(1);
+        }
+
+        function updatePerformanceLog(log) {
+            const tbody = document.getElementById('performance-table-body');
+            tbody.innerHTML = ''; // Clear existing rows
+
+            log.forEach(cycle => {
+                const row = tbody.insertRow();
+                
+                // Cycle #
+                row.insertCell().textContent = cycle.cycle_num; 
+                
+                // Station and Travel Times
+                row.insertCell().textContent = formatTime(cycle.s1_time); // Station 1
+                row.insertCell().textContent = formatTime(cycle.t1_time); // Travel 1
+                row.insertCell().textContent = formatTime(cycle.s2_time); // Station 2
+                row.insertCell().textContent = formatTime(cycle.t2_time); // Travel 2
+                row.insertCell().textContent = formatTime(cycle.s3_time); // Station 3
+                row.insertCell().textContent = formatTime(cycle.t3_time); // Travel 3
+                
+                // Total Time
+                const totalCell = row.insertCell();
+                totalCell.textContent = formatTime(cycle.total_time);
+                totalCell.classList.add('total-column');
+            });
+        }
+
+
+        function fetchRobotState() {
+            fetch('/update_state')
+                .then(response => response.json())
+                .then(data => {
+                    // Update main status
+                    const mainStatusBox = document.getElementById('main-status-box');
+                    mainStatusBox.textContent = data.status_message;
+                    
+                    mainStatusBox.style.backgroundColor = 
+                        data.nav_command.includes('STOP') ? 'var(--danger-color)' : 
+                        data.nav_command.includes('TURN') ? 'var(--warning-color)' : 
+                        'var(--success-color)';
+                    mainStatusBox.style.color = data.nav_command.includes('STOP') ? 'white' : '#343a40'; 
+
+                    // Update system data
+                    document.getElementById('current-elapsed-time').textContent = data.current_elapsed_time + ' s'; // NEW
+                    document.getElementById('distance-cm-uno').textContent = data.distance_cm_uno + ' cm';
+                    document.getElementById('cpu-temp').textContent = data.cpu_temp + ' °C';
+                    
+                    // Update panels
+                    updateDebuggerPanel(data);
+                    updateNavigationFlow(data);
+                    updatePerformanceLog(data.performance_log); // NEW
+
+                })
+                .catch(error => console.error('Error fetching state:', error));
+        }
+
+        // Fetch state every 200ms
+        setInterval(fetchRobotState, 200);
+
+        // Initial fetch
+        document.addEventListener('DOMContentLoaded', fetchRobotState);
+    </script>
+</body>
+</html>
